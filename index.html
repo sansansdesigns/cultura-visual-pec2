@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cultura Visual PEC2 — Sandra Nogales</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Founders+Grotesk+Mono&display=swap');
+ 
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+ 
+  :root {
+    --ink: #0a0a0f;
+    --bone: #e8e4dc;
+    --fog: rgba(232,228,220,0.08);
+    --accent: #c9b89a;
+    --muted: rgba(232,228,220,0.35);
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+    --font-mono: 'Founders Grotesk Mono', 'Courier New', monospace;
+  }
+ 
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--ink);
+    color: var(--bone);
+    font-family: var(--font-display);
+    cursor: none;
+  }
+ 
+  /* Custom cursor */
+  #cursor {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--bone);
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%,-50%);
+    transition: transform 0.12s ease, width 0.2s ease, height 0.2s ease, opacity 0.2s ease;
+    mix-blend-mode: difference;
+  }
+  #cursor-ring {
+    position: fixed;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(232,228,220,0.4);
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%,-50%);
+    transition: transform 0.25s ease, width 0.3s ease, height 0.3s ease;
+    mix-blend-mode: difference;
+  }
+ 
+  /* Canvas */
+  #canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%; height: 100%;
+  }
+ 
+  /* Overlay intro */
+  #intro-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+  }
+  #intro-overlay.hidden { opacity: 0; pointer-events: none; }
+ 
+  .intro-title {
+    font-size: clamp(2rem, 5vw, 4.5rem);
+    font-weight: 300;
+    letter-spacing: 0.08em;
+    text-align: center;
+    line-height: 1.1;
+    color: var(--bone);
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 1.4s ease 0.3s forwards;
+  }
+  .intro-subtitle {
+    font-size: clamp(0.65rem, 1.2vw, 0.8rem);
+    font-family: var(--font-mono);
+    letter-spacing: 0.22em;
+    color: var(--accent);
+    margin-top: 0.8rem;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: fadeUp 1.4s ease 0.7s forwards;
+  }
+  .scroll-hint {
+    position: absolute;
+    bottom: 2.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    opacity: 0;
+    animation: fadeUp 1.4s ease 1.2s forwards;
+  }
+  .scroll-hint span {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .scroll-arrow {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, transparent, var(--accent));
+    animation: pulse-line 2s ease-in-out infinite;
+  }
+ 
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-line {
+    0%, 100% { opacity: 0.3; transform: scaleY(0.8); }
+    50% { opacity: 1; transform: scaleY(1); }
+  }
+ 
+  /* Menu button */
+  #menu-btn {
+    position: fixed;
+    top: 1.8rem;
+    right: 1.8rem;
+    z-index: 500;
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(232,228,220,0.3);
+    background: transparent;
+    cursor: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.3s ease;
+  }
+  #menu-btn:hover { border-color: var(--bone); }
+  .hamburger {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hamburger span {
+    display: block;
+    width: 14px; height: 1px;
+    background: var(--bone);
+    transition: all 0.3s ease;
+  }
+  .hamburger span:nth-child(2) { width: 10px; }
+  #menu-btn.open .hamburger span:nth-child(1) { transform: rotate(45deg) translate(3px, 3px); width: 14px; }
+  #menu-btn.open .hamburger span:nth-child(2) { opacity: 0; }
+  #menu-btn.open .hamburger span:nth-child(3) { transform: rotate(-45deg) translate(3px, -3px); width: 14px; }
+ 
+  /* Menu panel */
+  #menu-panel {
+    position: fixed;
+    top: 0; right: 0;
+    width: min(320px, 85vw);
+    height: 100%;
+    z-index: 490;
+    background: rgba(10,10,15,0.92);
+    backdrop-filter: blur(18px);
+    border-left: 1px solid rgba(232,228,220,0.08);
+    transform: translateX(100%);
+    transition: transform 0.6s cubic-bezier(0.76, 0, 0.24, 1);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4rem 2.5rem;
+  }
+  #menu-panel.open { transform: translateX(0); }
+ 
+  .menu-label {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+  }
+ 
+  .menu-item {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid rgba(232,228,220,0.06);
+    cursor: none;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    color: var(--bone);
+  }
+  .menu-item:last-child { border-bottom: none; }
+  .menu-item:hover .menu-item-title { color: var(--accent); letter-spacing: 0.04em; }
+ 
+  .menu-item-num {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    min-width: 1.5rem;
+  }
+  .menu-item-content { flex: 1; }
+  .menu-item-title {
+    font-size: 1.05rem;
+    font-weight: 300;
+    font-style: italic;
+    letter-spacing: 0.02em;
+    transition: all 0.3s ease;
+  }
+  .menu-item-sala {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 0.2rem;
+  }
+ 
+  /* Obra info panel */
+  #obra-panel {
+    position: fixed;
+    bottom: 2.5rem;
+    left: 2.5rem;
+    z-index: 200;
+    max-width: 320px;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+    pointer-events: none;
+  }
+  #obra-panel.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
+ 
+  .obra-num {
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  .obra-title {
+    font-size: 1.4rem;
+    font-weight: 300;
+    font-style: italic;
+    line-height: 1.2;
+    margin-bottom: 0.3rem;
+  }
+  .obra-author {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    margin-bottom: 0.8rem;
+  }
+  .obra-desc {
+    font-size: 0.82rem;
+    line-height: 1.8;
+    color: rgba(232,228,220,0.65);
+    font-weight: 300;
+  }
+ 
+  /* Progress indicator */
+  #progress {
+    position: fixed;
+    right: 1.8rem;
+    bottom: 2rem;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+  .prog-dot {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    border: 1px solid rgba(232,228,220,0.3);
+    transition: all 0.4s ease;
+  }
+  .prog-dot.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    transform: scale(1.4);
+  }
+ 
+  /* Room label */
+  #room-label {
+    position: fixed;
+    top: 1.8rem;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--muted);
+    z-index: 200;
+    transition: opacity 0.6s ease;
+    white-space: nowrap;
+  }
+ 
+  /* Vignette */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(5,5,10,0.7) 100%);
+    pointer-events: none;
+    z-index: 50;
+  }
+ 
+  /* Grain overlay */
+  #grain {
+    position: fixed;
+    inset: 0;
+    opacity: 0.04;
+    pointer-events: none;
+    z-index: 51;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 128px;
+  }
+</style>
+</head>
+<body>
+ 
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="grain"></div>
+<div id="vignette"></div>
+ 
+<canvas id="canvas"></canvas>
+ 
+<div id="intro-overlay">
+  <p class="intro-title">Cultura Visual<br><em>PEC2</em></p>
+  <p class="intro-subtitle">Sandra Nogales</p>
+  <div class="scroll-hint">
+    <span>Scroll to get immersed</span>
+    <div class="scroll-arrow"></div>
+  </div>
+</div>
+ 
+<button id="menu-btn" aria-label="Menú">
+  <div class="hamburger">
+    <span></span><span></span><span></span>
+  </div>
+</button>
+ 
+<nav id="menu-panel">
+  <p class="menu-label">Obras · Recorrido</p>
+  <a class="menu-item" href="#" data-section="0">
+    <span class="menu-item-num">00</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Introducción</div>
+      <div class="menu-item-sala">Entrada · Vista cenital</div>
+    </div>
+  </a>
+  <a class="menu-item" href="#" data-section="1">
+    <span class="menu-item-num">01</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Obra Central</div>
+      <div class="menu-item-sala">Sala principal</div>
+    </div>
+  </a>
+  <a class="menu-item" href="#" data-section="2">
+    <span class="menu-item-num">02</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Obra Norte</div>
+      <div class="menu-item-sala">Ala norte</div>
+    </div>
+  </a>
+  <a class="menu-item" href="#" data-section="3">
+    <span class="menu-item-num">03</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Obra Este</div>
+      <div class="menu-item-sala">Ala este</div>
+    </div>
+  </a>
+  <a class="menu-item" href="#" data-section="4">
+    <span class="menu-item-num">04</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Obra Sur</div>
+      <div class="menu-item-sala">Ala sur</div>
+    </div>
+  </a>
+  <a class="menu-item" href="#" data-section="5">
+    <span class="menu-item-num">05</span>
+    <div class="menu-item-content">
+      <div class="menu-item-title">Obra Oeste</div>
+      <div class="menu-item-sala">Ala oeste</div>
+    </div>
+  </a>
+</nav>
+ 
+<div id="obra-panel">
+  <p class="obra-num" id="op-num">01 / 05</p>
+  <h2 class="obra-title" id="op-title">Título de la obra</h2>
+  <p class="obra-author" id="op-author">Artista · Año · Técnica</p>
+  <p class="obra-desc" id="op-desc">Descripción de la obra. Aquí irá el texto curatorial correspondiente a esta pieza.</p>
+</div>
+ 
+<div id="progress">
+  <div class="prog-dot active" data-i="0"></div>
+  <div class="prog-dot" data-i="1"></div>
+  <div class="prog-dot" data-i="2"></div>
+  <div class="prog-dot" data-i="3"></div>
+  <div class="prog-dot" data-i="4"></div>
+  <div class="prog-dot" data-i="5"></div>
+</div>
+ 
+<p id="room-label">Vista cenital</p>
+ 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const OBRAS = [
+  { num:'00', title:'Introducción', author:'', desc:'', sala:'Entrada' },
+  { num:'01', title:'Obra Central', author:'Artista · 2024 · Técnica mixta', desc:'Descripción placeholder. Aquí se incluirá el texto curatorial de la obra central que ocupa el corazón de la exposición.', sala:'Sala principal' },
+  { num:'02', title:'Obra Norte', author:'Artista · 2024 · Óleo sobre lienzo', desc:'Descripción placeholder. Esta pieza explora los límites entre lo orgánico y lo digital desde el ala norte de la exposición.', sala:'Ala norte' },
+  { num:'03', title:'Obra Este', author:'Artista · 2024 · Fotografía intervenida', desc:'Descripción placeholder. Una exploración de la memoria colectiva a través de imágenes fragmentadas y superpuestas.', sala:'Ala este' },
+  { num:'04', title:'Obra Sur', author:'Artista · 2024 · Instalación', desc:'Descripción placeholder. La pieza dialoga con el espacio arquitectónico generando una experiencia inmersiva y sensorial.', sala:'Ala sur' },
+  { num:'05', title:'Obra Oeste', author:'Artista · 2024 · Vídeo-arte', desc:'Descripción placeholder. Una reflexión sobre el tiempo y la percepción que cierra el recorrido de la exposición.', sala:'Ala oeste' },
+];
+ 
+// ─── CAMERA PATH (6 sections) ─────────────────────────────────────────────
+// Layout: central room 12x12 at origin. Arms extend 14 units each direction.
+// R = room half = 6, ARM = arm length = 14, DOOR = door half-width = 2
+// Section 0: overhead, tilted slightly to show cross shape
+// Section 1: inside central room, looking at central artwork (on pedestal)
+// Section 2: walked through N door, inside N arm, facing N wall artwork
+// Section 3: back at center then walked E, inside E arm facing E wall
+// Section 4: back at center then walked S, inside S arm facing S wall
+// Section 5: back at center then walked W, inside W arm facing W wall
+const PATH = [
+  { pos:[0,32,8],    look:[0,0,0],      label:'Vista cenital' },
+  // Central room — camera at south side looking north at pedestal artwork
+  { pos:[0,2.2,4.5], look:[0,2.0,0],    label:'Sala principal' },
+  // North arm — camera deep inside north arm, looking at north end wall
+  { pos:[0,2.2,-12], look:[0,2.2,-20],  label:'Ala norte' },
+  // East arm
+  { pos:[12,2.2,0],  look:[20,2.2,0],   label:'Ala este' },
+  // South arm
+  { pos:[0,2.2,12],  look:[0,2.2,20],   label:'Ala sur' },
+  // West arm
+  { pos:[-12,2.2,0], look:[-20,2.2,0],  label:'Ala oeste' },
+];
+ 
+// ─── THREE SETUP ─────────────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+ 
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05050a, 0.038);
+ 
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(...PATH[0].pos);
+camera.lookAt(...PATH[0].look);
+ 
+// ─── LIGHTS ──────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0x1a1030, 1.2));
+ 
+// Room dimensions (needed for light positions)
+const R=6, AL=14, AW=4, DW=3, H=7;
+ 
+function makeSpot(x,y,z,tx,ty,tz,intensity=3,color=0xffe8c8) {
+  const s = new THREE.SpotLight(color, intensity, 20, Math.PI/6, 0.4, 1.5);
+  s.position.set(x,y,z); s.castShadow=true;
+  const t = new THREE.Object3D(); t.position.set(tx,ty,tz);
+  scene.add(t); s.target=t; scene.add(s);
+}
+// central room
+makeSpot(0,5.8,0, 0,1,0, 3.5);
+// lateral arms
+makeSpot(0,5.8,-(R+AL/2),  0,1,-(R+AL/2),  3);
+makeSpot(R+AL/2,5.8,0,   R+AL/2,1,0,   3);
+makeSpot(0,5.8, R+AL/2,  0,1, R+AL/2,   3);
+makeSpot(-(R+AL/2),5.8,0,-(R+AL/2),1,0, 3);
+ 
+// ─── MATERIALS ───────────────────────────────────────────────────────────
+const wallMat  = new THREE.MeshStandardMaterial({ color:0x0f0d16, roughness:0.95, metalness:0.0, side:THREE.DoubleSide });
+const floorMat = new THREE.MeshStandardMaterial({ color:0x09080f, roughness:1.0,  metalness:0.0, side:THREE.DoubleSide });
+const ceilMat  = new THREE.MeshStandardMaterial({ color:0x0b0a13, roughness:1.0,  metalness:0.0, side:THREE.DoubleSide });
+ 
+// ─── ARCHITECTURE ────────────────────────────────────────────────────────
+// Cross plan: central room 12×12, four arms 8 wide × 14 deep
+// Coordinates: center at 0,0,0
+// Arms: N(z<-6), S(z>6), E(x>6), W(x<-6)
+const t=0.25; // (unused thickness ref)
+ 
+// Helper: flat wall plane (no thickness, double-sided)
+function wall(w,h, x,y,z, ry=0, mat=wallMat) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
+  m.position.set(x,y,z); m.rotation.y=ry;
+  m.receiveShadow=true;
+  scene.add(m);
+}
+function slab(w,d, x,y,z, mat=floorMat) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,d), mat);
+  m.rotation.x = -Math.PI/2;
+  m.position.set(x,y,z); m.receiveShadow=true;
+  scene.add(m);
+}
+ 
+// ── CENTRAL ROOM floor + ceiling ──
+slab(R*2,R*2, 0,0,0, floorMat);
+slab(R*2,R*2, 0,H,0, ceilMat);
+ 
+// North wall of central room — split into left pillar, right pillar (door gap in centre)
+wall(R-DW, H,  -(R/2+DW/2), H/2, -R,  0); // left part
+wall(R-DW, H,   (R/2+DW/2), H/2, -R,  0); // right part
+// South wall of central room
+wall(R-DW, H,  -(R/2+DW/2), H/2,  R,  Math.PI);
+wall(R-DW, H,   (R/2+DW/2), H/2,  R,  Math.PI);
+// East wall of central room
+wall(R-DW, H,  R, H/2, -(R/2+DW/2), -Math.PI/2);
+wall(R-DW, H,  R, H/2,  (R/2+DW/2), -Math.PI/2);
+// West wall of central room
+wall(R-DW, H, -R, H/2, -(R/2+DW/2),  Math.PI/2);
+wall(R-DW, H, -R, H/2,  (R/2+DW/2),  Math.PI/2);
+ 
+// ── NORTH ARM ──
+const NZ = -(R + AL/2); // center z of north arm
+slab(AW*2, AL, 0,0,NZ, floorMat);
+slab(AW*2, AL, 0,H,NZ, ceilMat);
+wall(AW*2, H,  0, H/2, -(R+AL),  0);           // end wall (back of N arm)
+wall(AL,   H, -AW, H/2, NZ,  Math.PI/2);         // left side
+wall(AL,   H,  AW, H/2, NZ, -Math.PI/2);         // right side
+// connecting strips top/bottom around door opening
+wall(AW*2-DW*2, 1.5,  0, H-0.75, -R, 0);  // lintel over door
+ 
+// ── SOUTH ARM ──
+const SZ = R + AL/2;
+slab(AW*2, AL,  0,0,SZ, floorMat);
+slab(AW*2, AL,  0,H,SZ, ceilMat);
+wall(AW*2, H,   0, H/2, R+AL, Math.PI);
+wall(AL,   H,  -AW, H/2, SZ, -Math.PI/2);
+wall(AL,   H,   AW, H/2, SZ,  Math.PI/2);
+wall(AW*2-DW*2, 1.5,  0, H-0.75,  R, Math.PI);
+ 
+// ── EAST ARM ──
+const EX = R + AL/2;
+slab(AL, AW*2, EX,0,0, floorMat);
+slab(AL, AW*2, EX,H,0, ceilMat);
+wall(AW*2, H,  R+AL, H/2, 0, -Math.PI/2);
+wall(AL,   H,  EX, H/2, -AW, 0);
+wall(AL,   H,  EX, H/2,  AW, Math.PI);
+wall(1.5, AW*2-DW*2,  R, H-0.75, 0, -Math.PI/2);
+ 
+// ── WEST ARM ──
+const WX = -(R + AL/2);
+slab(AL, AW*2, WX,0,0, floorMat);
+slab(AL, AW*2, WX,H,0, ceilMat);
+wall(AW*2, H, -(R+AL), H/2, 0,  Math.PI/2);
+wall(AL,   H,  WX, H/2, -AW, 0);
+wall(AL,   H,  WX, H/2,  AW, Math.PI);
+wall(1.5, AW*2-DW*2, -R, H-0.75, 0,  Math.PI/2);
+ 
+// ─── ARTWORK PLACEHOLDERS ────────────────────────────────────────────────
+function makeArtwork(x,y,z,ry,color1,color2, onWall=true) {
+  const frameW=3.2, frameH=2.4, frameD=0.06;
+  const frameMat = new THREE.MeshStandardMaterial({color:0x3a2e1c,roughness:0.4,metalness:0.6});
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(frameW+0.16,frameH+0.16,frameD), frameMat);
+  frame.position.set(x,y,z); frame.rotation.y=ry;
+  frame.castShadow=true; scene.add(frame);
+ 
+  const geo = new THREE.PlaneGeometry(frameW, frameH, 8, 8);
+  const positions = geo.attributes.position;
+  const colors = [];
+  const c1 = new THREE.Color(color1), c2 = new THREE.Color(color2);
+  for(let i=0;i<positions.count;i++){
+    const tt = (positions.getY(i)/frameH + 0.5);
+    const c = c1.clone().lerp(c2, tt + Math.sin(positions.getX(i)*2)*0.15);
+    colors.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(colors),3));
+  const mat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.85});
+  const mesh = new THREE.Mesh(geo, mat);
+  const off = 0.05;
+  mesh.position.set(x + Math.sin(ry)*off, y, z + Math.cos(ry)*off);
+  mesh.rotation.y = ry; scene.add(mesh);
+ 
+  // Label card
+  const cardMat = new THREE.MeshStandardMaterial({color:0xe8e4dc,roughness:1});
+  const card = new THREE.Mesh(new THREE.BoxGeometry(1.6,0.06,0.02), cardMat);
+  card.position.set(x + Math.sin(ry)*off, y - frameH/2 - 0.18, z + Math.cos(ry)*off);
+  card.rotation.y = ry; scene.add(card);
+ 
+  // Spotlight
+  const spot = new THREE.SpotLight(0xfff0d8, 2.5, 14, Math.PI/8, 0.3, 2);
+  spot.position.set(x + Math.sin(ry)*2, y+4, z + Math.cos(ry)*2);
+  spot.castShadow = true;
+  const tgt = new THREE.Object3D(); tgt.position.set(x,y,z);
+  scene.add(tgt); spot.target=tgt; scene.add(spot);
+}
+ 
+function makePedestal(x,z,color1,color2) {
+  // Pedestal box
+  const pedMat = new THREE.MeshStandardMaterial({color:0x1c1820,roughness:0.8,metalness:0.1});
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.2,1.1,1.2), pedMat);
+  ped.position.set(x,0.55,z); ped.castShadow=true; scene.add(ped);
+  // Artwork on top (rotated to be horizontal / sculpture-like slab)
+  const geo2 = new THREE.BoxGeometry(0.9,0.08,0.9);
+  const top = new THREE.Mesh(geo2, new THREE.MeshStandardMaterial({color:color1,roughness:0.6,metalness:0.2}));
+  top.position.set(x,1.14,z); scene.add(top);
+  // Vertical element
+  const geo3 = new THREE.BoxGeometry(0.12,1.4,0.12);
+  const vert = new THREE.Mesh(geo3, new THREE.MeshStandardMaterial({color:color2,roughness:0.4,metalness:0.5}));
+  vert.position.set(x,1.84,z); scene.add(vert);
+  // Spotlight from above
+  const spot = new THREE.SpotLight(0xfff0d8, 3, 10, Math.PI/10, 0.2, 2);
+  spot.position.set(x,6.5,z); spot.castShadow=true;
+  const tgt = new THREE.Object3D(); tgt.position.set(x,1,z);
+  scene.add(tgt); spot.target=tgt; scene.add(spot);
+}
+ 
+// Central artwork on pedestal at center
+makePedestal(0, 0, 0x6e3a8a, 0xb06ed0);
+ 
+// North arm — artwork on end wall (faces south toward viewer)
+makeArtwork(0, 2.8, -(R+AL-0.15), 0,         0x0a1a2e, 0x2e5c9e);
+// East arm — artwork on end wall (faces west)
+makeArtwork(R+AL-0.15, 2.8, 0, -Math.PI/2,   0x1a2e0a, 0x4a8e3a);
+// South arm — artwork on end wall (faces north)
+makeArtwork(0, 2.8, R+AL-0.15,  Math.PI,      0x2e1a0a, 0x8e5a2a);
+// West arm — artwork on end wall (faces east)
+makeArtwork(-(R+AL-0.15), 2.8, 0, Math.PI/2,  0x2e0a1a, 0x8e2a5c);
+ 
+// ─── NEBULA SYSTEM ───────────────────────────────────────────────────────
+class NebulaSystem {
+  constructor(count=320) {
+    this.count = count;
+    this.geo = new THREE.BufferGeometry();
+    this.positions = new Float32Array(count*3);
+    this.colors    = new Float32Array(count*3);
+    this.sizes     = new Float32Array(count);
+    this.velocities= [];
+    this.bases     = [];
+    this.phases    = [];
+ 
+    const palette = [
+      new THREE.Color(0x4a1a6e),
+      new THREE.Color(0x1a3a6e),
+      new THREE.Color(0x6e1a3a),
+      new THREE.Color(0x1a5e5e),
+      new THREE.Color(0x5e3a1a),
+      new THREE.Color(0x2a1a5e),
+    ];
+ 
+    for(let i=0;i<count;i++){
+      const spread = 22;
+      const bx = (Math.random()-0.5)*spread;
+      const by = Math.random()*6 + 0.5;
+      const bz = (Math.random()-0.5)*spread;
+      this.bases.push(bx,by,bz);
+      this.positions[i*3]   = bx;
+      this.positions[i*3+1] = by;
+      this.positions[i*3+2] = bz;
+      const c = palette[Math.floor(Math.random()*palette.length)];
+      const bright = 0.5 + Math.random()*0.5;
+      this.colors[i*3]   = c.r * bright;
+      this.colors[i*3+1] = c.g * bright;
+      this.colors[i*3+2] = c.b * bright;
+      this.sizes[i] = 8 + Math.random()*24;
+      this.velocities.push((Math.random()-0.5)*0.002, (Math.random()-0.5)*0.001, (Math.random()-0.5)*0.002);
+      this.phases.push(Math.random()*Math.PI*2);
+    }
+ 
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.positions,3));
+    this.geo.setAttribute('color',    new THREE.BufferAttribute(this.colors,3));
+    this.geo.setAttribute('size',     new THREE.BufferAttribute(this.sizes,1));
+ 
+    // Procedural circle texture
+    const tex = this._makeTexture();
+ 
+    this.mat = new THREE.PointsMaterial({
+      size: 0.8,
+      sizeAttenuation: true,
+      vertexColors: true,
+      map: tex,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+ 
+    this.points = new THREE.Points(this.geo, this.mat);
+    scene.add(this.points);
+ 
+    this.mouse2d = { x:0, y:0 };
+    this.disturbPos = new THREE.Vector3();
+    this.disturbing = false;
+  }
+ 
+  _makeTexture() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(32,32,0, 32,32,32);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.4,'rgba(255,255,255,0.4)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,64,64);
+    return new THREE.CanvasTexture(c);
+  }
+ 
+  disturb(mx, my) {
+    this.mouse2d.x = mx;
+    this.mouse2d.y = my;
+  }
+ 
+  update(t, mouseNDC) {
+    const bases = this.bases;
+    const pos   = this.positions;
+    const vels  = this.velocities;
+    const phase = this.phases;
+ 
+    // mouse disturbance in world space (approx, at y=3)
+    const mRay = new THREE.Vector3(mouseNDC.x * 20, 3, mouseNDC.y * 20);
+ 
+    for(let i=0;i<this.count;i++){
+      const bx=bases[i*3], by=bases[i*3+1], bz=bases[i*3+2];
+      // organic drift
+      const drift = 1.5;
+      const ox = Math.sin(t*0.3 + phase[i])       * drift * 0.15;
+      const oy = Math.cos(t*0.2 + phase[i]*1.3)   * drift * 0.08;
+      const oz = Math.sin(t*0.25+ phase[i]*0.7)   * drift * 0.15;
+ 
+      // mouse repulsion
+      const dx = pos[i*3]   - mRay.x;
+      const dy = pos[i*3+1] - 3;
+      const dz = pos[i*3+2] - mRay.z;
+      const dist2 = dx*dx + dz*dz;
+      const repulse = dist2 < 30 ? (1-dist2/30) * 2.5 : 0;
+ 
+      vels[i*3]   += (bx + ox - pos[i*3])   * 0.012 + (dx/(dist2+0.1))*repulse*0.04;
+      vels[i*3+1] += (by + oy - pos[i*3+1]) * 0.012;
+      vels[i*3+2] += (bz + oz - pos[i*3+2]) * 0.012 + (dz/(dist2+0.1))*repulse*0.04;
+ 
+      vels[i*3]   *= 0.88;
+      vels[i*3+1] *= 0.88;
+      vels[i*3+2] *= 0.88;
+ 
+      pos[i*3]   += vels[i*3];
+      pos[i*3+1] += vels[i*3+1];
+      pos[i*3+2] += vels[i*3+2];
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+}
+ 
+const nebula = new NebulaSystem(400);
+ 
+// ─── SCROLL CAMERA ANIMATION ─────────────────────────────────────────────
+let currentSection = 0;
+let targetSection  = 0;
+let scrollProgress = 0; // 0..1 within current section transition
+let isAnimating    = false;
+let scrollAcc      = 0;
+const SCROLL_THRESHOLD = 0.6;
+ 
+const camPos  = new THREE.Vector3(...PATH[0].pos);
+const camLook = new THREE.Vector3(...PATH[0].look);
+const tmpPos  = new THREE.Vector3();
+const tmpLook = new THREE.Vector3();
+ 
+function goToSection(idx) {
+  if(idx < 0 || idx >= PATH.length) return;
+  targetSection = idx;
+  scrollAcc = 0;
+}
+ 
+function lerp(a,b,t){ return a + (b-a)*t; }
+function easeInOut(t){ return t<0.5 ? 2*t*t : -1+(4-2*t)*t; }
+ 
+let lerpT = 0;
+let animating = false;
+ 
+function startTransition(from, to) {
+  animating = true;
+  lerpT = 0;
+  const fp = PATH[from], tp = PATH[to];
+  const fromPos  = new THREE.Vector3(...fp.pos);
+  const fromLook = new THREE.Vector3(...fp.look);
+  const toPos    = new THREE.Vector3(...tp.pos);
+  const toLook   = new THREE.Vector3(...tp.look);
+ 
+  function step() {
+    if(lerpT >= 1) {
+      currentSection = to;
+      animating = false;
+      updateUI(to);
+      return;
+    }
+    lerpT += 0.008;
+    const e = easeInOut(Math.min(lerpT,1));
+    camPos.lerpVectors(fromPos, toPos, e);
+    camLook.lerpVectors(fromLook, toLook, e);
+    requestAnimationFrame(step);
+  }
+  step();
+}
+ 
+// ─── UI UPDATE ───────────────────────────────────────────────────────────
+const oPanel = document.getElementById('obra-panel');
+const opNum   = document.getElementById('op-num');
+const opTitle = document.getElementById('op-title');
+const opAuth  = document.getElementById('op-author');
+const opDesc  = document.getElementById('op-desc');
+const roomLbl = document.getElementById('room-label');
+const intrOvr = document.getElementById('intro-overlay');
+const dots    = document.querySelectorAll('.prog-dot');
+ 
+function updateUI(idx) {
+  dots.forEach((d,i) => d.classList.toggle('active', i===idx));
+  roomLbl.textContent = PATH[idx].label;
+ 
+  if(idx === 0) {
+    oPanel.classList.remove('visible');
+    intrOvr.style.opacity = '1';
+    intrOvr.style.pointerEvents = 'none';
+  } else {
+    intrOvr.classList.add('hidden');
+    const o = OBRAS[idx];
+    opNum.textContent   = `${o.num} / 05`;
+    opTitle.textContent = o.title;
+    opAuth.textContent  = o.author;
+    opDesc.textContent  = o.desc;
+    oPanel.classList.add('visible');
+  }
+}
+ 
+// ─── INPUT ───────────────────────────────────────────────────────────────
+const mouseNDC = { x:0, y:0 };
+ 
+window.addEventListener('mousemove', e => {
+  const cx = document.getElementById('cursor');
+  const cr = document.getElementById('cursor-ring');
+  cx.style.left = e.clientX+'px'; cx.style.top = e.clientY+'px';
+  cr.style.left = e.clientX+'px'; cr.style.top  = e.clientY+'px';
+  mouseNDC.x = (e.clientX/window.innerWidth)*2 - 1;
+  mouseNDC.y = -((e.clientY/window.innerHeight)*2 - 1);
+});
+ 
+window.addEventListener('wheel', e => {
+  if(animating) return;
+  scrollAcc += e.deltaY * 0.003;
+  if(Math.abs(scrollAcc) >= SCROLL_THRESHOLD) {
+    const dir = scrollAcc > 0 ? 1 : -1;
+    const next = currentSection + dir;
+    if(next >= 0 && next < PATH.length) {
+      startTransition(currentSection, next);
+    }
+    scrollAcc = 0;
+  }
+}, {passive:true});
+ 
+// Touch support
+let touchY = 0;
+window.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; });
+window.addEventListener('touchmove', e => {
+  if(animating) return;
+  const dy = touchY - e.touches[0].clientY;
+  touchY = e.touches[0].clientY;
+  scrollAcc += dy * 0.005;
+  if(Math.abs(scrollAcc) >= SCROLL_THRESHOLD) {
+    const dir = scrollAcc > 0 ? 1 : -1;
+    const next = currentSection + dir;
+    if(next >= 0 && next < PATH.length) startTransition(currentSection, next);
+    scrollAcc = 0;
+  }
+}, {passive:true});
+ 
+// Menu
+const menuBtn   = document.getElementById('menu-btn');
+const menuPanel = document.getElementById('menu-panel');
+let menuOpen = false;
+menuBtn.addEventListener('click', () => {
+  menuOpen = !menuOpen;
+  menuBtn.classList.toggle('open', menuOpen);
+  menuPanel.classList.toggle('open', menuOpen);
+});
+document.querySelectorAll('.menu-item').forEach(item => {
+  item.addEventListener('click', e => {
+    e.preventDefault();
+    const idx = parseInt(item.dataset.section);
+    if(!animating && idx !== currentSection) startTransition(currentSection, idx);
+    menuOpen = false;
+    menuBtn.classList.remove('open');
+    menuPanel.classList.remove('open');
+  });
+});
+ 
+// ─── RESIZE ──────────────────────────────────────────────────────────────
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+ 
+// ─── RENDER LOOP ─────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+ 
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+ 
+  // Update camera
+  camera.position.lerp(camPos, 0.12);
+  const look = camLook.clone();
+  // Subtle camera sway when still
+  if(!animating) {
+    look.x += Math.sin(t*0.4)*0.04 + mouseNDC.x*0.15;
+    look.y += Math.cos(t*0.3)*0.02 + mouseNDC.y*0.08;
+  }
+  camera.lookAt(look);
+ 
+  // Update nebula
+  nebula.update(t, mouseNDC);
+ 
+  renderer.render(scene, camera);
+}
+ 
+animate();
+updateUI(0);
+</script>
+</body>
+</html>
